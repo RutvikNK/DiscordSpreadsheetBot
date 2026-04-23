@@ -1,0 +1,31 @@
+# Project Secrets / Credentials
+.env
+service_account.json
+*.pem
+
+# Database
+*.db
+*.sqlite3
+bot_data.db
+
+# Virtual Environments
+.env/
+.venv/
+venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# macOS
+.DS_Store
+
+# Distribution / packaging
+build/
+dist/
+.eggs/
+*.egg-info/
+*.egg
