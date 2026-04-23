@@ -127,6 +127,28 @@ def get_tracked_question(message_id: int) -> Optional[Tuple[int, str, int, bool,
     conn.close()
     return row
 
+def get_unanswered_message_ids(channel_id: int, sheet_id: str) -> list[int]:
+    """Returns a list of message_ids for unanswered questions in a specific channel."""
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute('''
+        SELECT message_id FROM tracked_questions
+        WHERE channel_id = ? AND sheet_id = ? AND answered = 0
+    ''', (channel_id, sheet_id))
+    rows = cursor.fetchall()
+    conn.close()
+    return [r[0] for r in rows]
+
+def delete_tracked_question(message_id: int):
+    """Deletes a tracked question from the database."""
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute('''
+        DELETE FROM tracked_questions WHERE message_id = ?
+    ''', (message_id,))
+    conn.commit()
+    conn.close()
+
 def mark_question_answered(message_id: int, author_id: int):
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()

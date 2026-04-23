@@ -76,6 +76,54 @@ async def unlink_sheet(interaction: discord.Interaction):
         )
 
 
+@bot.tree.command(
+    name="refresh_questions", description="Deletes old unanswered questions and resends them to the bottom of the chat."
+)
+async def refresh_questions(interaction: discord.Interaction):
+    """Rescans the linked sheet, deletes old messages, and resends them with working buttons."""
+    await interaction.response.defer()
+
+    sheet_id = db.get_channel_link(interaction.channel_id)
+    if not sheet_id:
+        await interaction.followup.send("This channel is not linked to any Google Sheet.", ephemeral=True)
+        return
+
+    # Delete old unanswered messages
+    old_message_ids = db.get_unanswered_message_ids(interaction.channel_id, sheet_id)
+    deleted_count = 0
+    for old_id in old_message_ids:
+        try:
+            old_msg = await interaction.channel.fetch_message(old_id)
+            await old_msg.delete()
+            deleted_count += 1
+        except discord.DiscordException as e:
+            print(f"Failed to delete old message {old_id}: {e}")
+        
+        # Always remove from DB so we can cleanly re-track it below
+        db.delete_tracked_question(old_id)
+
+    unanswered = sheets.get_unanswered_questions(sheet_id)
+    if not unanswered:
+        await interaction.followup.send("All questions in the spreadsheet have already been answered!", ephemeral=True)
+        return
+
+    character_name = format_character_name(interaction.channel.name)
+    sent_count = 0
+    for row_number, question in unanswered:
+        try:
+            msg = await interaction.channel.send(
+                f"**Answer the following question about/as {character_name} as best you can:**\n{question}",
+                view=AnswerQuestionView(),
+            )
+            # Track the new message_id so the persistent button works seamlessly
+            db.add_tracked_question(msg.id, interaction.channel_id, sheet_id, row_number, question)
+            sent_count += 1
+        except discord.DiscordException as e:
+            print(f"Refresh failed to send row {row_number}: {e}")
+
+    await interaction.followup.send(f"Successfully cleaned up {deleted_count} old messages and refreshed **{sent_count}** questions to the bottom of the chat!")
+
+
 class AnswerModal(discord.ui.Modal):
     def __init__(
         self,
