@@ -78,12 +78,14 @@ class AnswerModal(discord.ui.Modal):
         sheet_id: str,
         row_number: int,
         original_message_id: int,
+        question_text: str,
         action: str = "submit",
     ):
         super().__init__(title="Answer Question")
         self.sheet_id = sheet_id
         self.row_number = row_number
         self.original_message_id = original_message_id
+        self.question_text = question_text
         self.action = action  # 'submit', 'append', 'overwrite'
 
         self.answer_input = discord.ui.TextInput(
@@ -121,9 +123,16 @@ class AnswerModal(discord.ui.Modal):
                     owner = await interaction.client.fetch_user(
                         interaction.guild.owner_id
                     )
-                    await owner.send(
-                        f"**{interaction.user.name}** has **{status}** an answer in channel **#{interaction.channel.name}**."
+                    
+                    # Format question quote
+                    quote_text = "\\n> ".join(self.question_text.split("\\n"))
+                    
+                    dm_msg = (
+                        f"**{interaction.user.name}** has **{status}** an answer in **#{interaction.channel.name}**.\\n\\n"
+                        f"**Question:**\\n> {quote_text}\\n\\n"
+                        f"**Answer:**\\n{new_answer}"
                     )
+                    await owner.send(dm_msg)
                 except discord.DiscordException:
                     pass
         else:
@@ -133,11 +142,12 @@ class AnswerModal(discord.ui.Modal):
 
 
 class UpdateOptionsView(discord.ui.View):
-    def __init__(self, sheet_id: str, row_number: int, original_message_id: int):
+    def __init__(self, sheet_id: str, row_number: int, original_message_id: int, question_text: str):
         super().__init__(timeout=None)
         self.sheet_id = sheet_id
         self.row_number = row_number
         self.original_message_id = original_message_id
+        self.question_text = question_text
 
     @discord.ui.button(
         label="Append to Answer", style=discord.ButtonStyle.primary, emoji="➕"
@@ -147,7 +157,7 @@ class UpdateOptionsView(discord.ui.View):
     ):
         await interaction.response.send_modal(
             AnswerModal(
-                self.sheet_id, self.row_number, self.original_message_id, "append"
+                self.sheet_id, self.row_number, self.original_message_id, self.question_text, "append"
             )
         )
 
@@ -157,7 +167,7 @@ class UpdateOptionsView(discord.ui.View):
     ):
         await interaction.response.send_modal(
             AnswerModal(
-                self.sheet_id, self.row_number, self.original_message_id, "overwrite"
+                self.sheet_id, self.row_number, self.original_message_id, self.question_text, "overwrite"
             )
         )
 
@@ -174,7 +184,12 @@ class AnswerQuestionView(discord.ui.View):
     ):
         tracked_info = db.get_tracked_question(interaction.message.id)
         if tracked_info:
-            channel_id, sheet_id, row_number, answered, author_id = tracked_info
+            channel_id, sheet_id, row_number, answered, author_id, question_text = tracked_info
+            
+            # fallback string
+            if not question_text:
+                question_text = "Unknown Question"
+                
             if answered:
                 # Permission check
                 if (
@@ -189,14 +204,14 @@ class AnswerQuestionView(discord.ui.View):
                 await interaction.response.send_message(
                     "This question was already answered. What would you like to do?",
                     view=UpdateOptionsView(
-                        self.sheet_id, self.row_number, interaction.message.id
+                        self.sheet_id, self.row_number, interaction.message.id, question_text
                     ),
                     ephemeral=True,
                 )
             else:
                 await interaction.response.send_modal(
                     AnswerModal(
-                        self.sheet_id, self.row_number, interaction.message.id, "submit"
+                        self.sheet_id, self.row_number, interaction.message.id, question_text, "submit"
                     )
                 )
         else:

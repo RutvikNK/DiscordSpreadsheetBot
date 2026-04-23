@@ -115,12 +115,12 @@ def add_tracked_question(message_id: int, channel_id: int, sheet_id: str, row_nu
     conn.commit()
     conn.close()
 
-def get_tracked_question(message_id: int) -> Optional[Tuple[int, str, int, bool, Optional[int]]]:
-    """Returns (channel_id, sheet_id, row_number, answered, author_id)"""
+def get_tracked_question(message_id: int) -> Optional[Tuple[int, str, int, bool, Optional[int], Optional[str]]]:
+    """Returns (channel_id, sheet_id, row_number, answered, author_id, question_text)"""
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     cursor.execute('''
-        SELECT channel_id, sheet_id, row_number, answered, author_id 
+        SELECT channel_id, sheet_id, row_number, answered, author_id, question_text 
         FROM tracked_questions WHERE message_id = ?
     ''', (message_id,))
     row = cursor.fetchone()
