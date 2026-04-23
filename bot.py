@@ -22,6 +22,9 @@ bot = commands.Bot(command_prefix="!", intents=intents)
 async def on_ready():
     print(f"Logged in as {bot.user.name} ({bot.user.id})")
     db.init_db()
+    
+    # Register persistent views
+    bot.add_view(AnswerQuestionView())
 
     try:
         synced = await bot.tree.sync()
@@ -122,7 +125,7 @@ class AnswerModal(discord.ui.Modal):
                 base_content = interaction.message.content.split("\n\n*Status:*")[0]
                 new_content = f"{base_content}\n\n*Status:* Answer {status} by {interaction.user.mention} <t:{current_timestamp}:R>"
                 try:
-                    view = AnswerQuestionView(self.sheet_id, self.row_number)
+                    view = AnswerQuestionView()
                     view.children[0].label = "Edit Answer"
                     await interaction.message.edit(content=new_content, view=view)
                 except discord.DiscordException:
@@ -156,12 +159,10 @@ class AnswerModal(discord.ui.Modal):
 
 
 class AnswerQuestionView(discord.ui.View):
-    def __init__(self, sheet_id: str, row_number: int):
+    def __init__(self):
         super().__init__(timeout=None)
-        self.sheet_id = sheet_id
-        self.row_number = row_number
 
-    @discord.ui.button(label="Answer Question", style=discord.ButtonStyle.success)
+    @discord.ui.button(label="Answer Question", style=discord.ButtonStyle.success, custom_id="persistent_answer_btn")
     async def answer_btn(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ):
@@ -186,16 +187,16 @@ class AnswerQuestionView(discord.ui.View):
                     return
                 
                 # Fetch current answer
-                current_answer = sheets.get_answer(self.sheet_id, self.row_number)
+                current_answer = sheets.get_answer(sheet_id, row_number)
                 await interaction.response.send_modal(
                     AnswerModal(
-                        self.sheet_id, self.row_number, interaction.message.id, question_text, "edit", current_answer
+                        sheet_id, row_number, interaction.message.id, question_text, "edit", current_answer
                     )
                 )
             else:
                 await interaction.response.send_modal(
                     AnswerModal(
-                        self.sheet_id, self.row_number, interaction.message.id, question_text, "submit"
+                        sheet_id, row_number, interaction.message.id, question_text, "submit"
                     )
                 )
         else:
@@ -255,7 +256,7 @@ async def poll_sheets():
                             character_name = format_character_name(channel.name)
                             msg = await channel.send(
                                 f"**Answer the following question about/as {character_name} as best you can:**\n{question}",
-                                view=AnswerQuestionView(sheet_id, row_number),
+                                view=AnswerQuestionView(),
                             )
                             # Record in database
                             db.add_tracked_question(
