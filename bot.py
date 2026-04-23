@@ -81,19 +81,21 @@ class AnswerModal(discord.ui.Modal):
         original_message_id: int,
         question_text: str,
         action: str = "submit",
+        current_answer: str = "",
     ):
         super().__init__(title="Answer Question")
         self.sheet_id = sheet_id
         self.row_number = row_number
         self.original_message_id = original_message_id
         self.question_text = question_text
-        self.action = action  # 'submit', 'append', 'overwrite'
+        self.action = action  # 'submit' or 'edit'
 
         self.answer_input = discord.ui.TextInput(
             label="Your Answer",
             style=discord.TextStyle.paragraph,
             placeholder="Type your answer here...",
             required=True,
+            default=current_answer,
         )
         self.add_item(self.answer_input)
 
@@ -101,7 +103,7 @@ class AnswerModal(discord.ui.Modal):
         await interaction.response.defer(ephemeral=True)
         new_answer = self.answer_input.value
 
-        if self.action == "append":
+        if self.action == "append": # Fallback safety
             current = sheets.get_answer(self.sheet_id, self.row_number)
             if current:
                 new_answer = f"{current}\n---\n{new_answer}"
@@ -112,7 +114,7 @@ class AnswerModal(discord.ui.Modal):
             status = (
                 "submitted"
                 if self.action == "submit"
-                else ("updated" if self.action == "append" else "overwritten")
+                else "edited"
             )
             
             if interaction.message:
@@ -120,7 +122,9 @@ class AnswerModal(discord.ui.Modal):
                 base_content = interaction.message.content.split("\n\n*Status:*")[0]
                 new_content = f"{base_content}\n\n*Status:* Answer {status} by {interaction.user.mention} <t:{current_timestamp}:R>"
                 try:
-                    await interaction.message.edit(content=new_content)
+                    view = AnswerQuestionView(self.sheet_id, self.row_number)
+                    view.children[0].label = "Edit Answer"
+                    await interaction.message.edit(content=new_content, view=view)
                 except discord.DiscordException:
                     pass
 
@@ -149,37 +153,6 @@ class AnswerModal(discord.ui.Modal):
             await interaction.followup.send(
                 "Failed to update Google Sheets. Please check logs.", ephemeral=True
             )
-
-
-class UpdateOptionsView(discord.ui.View):
-    def __init__(self, sheet_id: str, row_number: int, original_message_id: int, question_text: str):
-        super().__init__(timeout=None)
-        self.sheet_id = sheet_id
-        self.row_number = row_number
-        self.original_message_id = original_message_id
-        self.question_text = question_text
-
-    @discord.ui.button(
-        label="Append to Answer", style=discord.ButtonStyle.primary, emoji="➕"
-    )
-    async def append_btn(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ):
-        await interaction.response.send_modal(
-            AnswerModal(
-                self.sheet_id, self.row_number, self.original_message_id, self.question_text, "append"
-            )
-        )
-
-    @discord.ui.button(label="Overwrite", style=discord.ButtonStyle.danger, emoji="📝")
-    async def overwrite_btn(
-        self, interaction: discord.Interaction, button: discord.ui.Button
-    ):
-        await interaction.response.send_modal(
-            AnswerModal(
-                self.sheet_id, self.row_number, self.original_message_id, self.question_text, "overwrite"
-            )
-        )
 
 
 class AnswerQuestionView(discord.ui.View):
@@ -211,12 +184,13 @@ class AnswerQuestionView(discord.ui.View):
                         ephemeral=True,
                     )
                     return
-                await interaction.response.send_message(
-                    "This question was already answered. What would you like to do?",
-                    view=UpdateOptionsView(
-                        self.sheet_id, self.row_number, interaction.message.id, question_text
-                    ),
-                    ephemeral=True,
+                
+                # Fetch current answer
+                current_answer = sheets.get_answer(self.sheet_id, self.row_number)
+                await interaction.response.send_modal(
+                    AnswerModal(
+                        self.sheet_id, self.row_number, interaction.message.id, question_text, "edit", current_answer
+                    )
                 )
             else:
                 await interaction.response.send_modal(
