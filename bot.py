@@ -1,4 +1,5 @@
 import os
+import time
 import discord
 from discord.ext import commands, tasks
 from dotenv import load_dotenv
@@ -113,6 +114,16 @@ class AnswerModal(discord.ui.Modal):
                 if self.action == "submit"
                 else ("updated" if self.action == "append" else "overwritten")
             )
+            
+            if interaction.message:
+                current_timestamp = int(time.time())
+                base_content = interaction.message.content.split("\n\n*Status:*")[0]
+                new_content = f"{base_content}\n\n*Status:* Answer {status} by {interaction.user.mention} <t:{current_timestamp}:R>"
+                try:
+                    await interaction.message.edit(content=new_content)
+                except discord.DiscordException:
+                    pass
+
             await interaction.followup.send(
                 f"Response **{status}** successfully!", ephemeral=True
             )
@@ -124,13 +135,12 @@ class AnswerModal(discord.ui.Modal):
                         interaction.guild.owner_id
                     )
                     
-                    # Format question quote
-                    quote_text = "\\n> ".join(self.question_text.split("\\n"))
+                    quote_text = "\n> ".join(self.question_text.split("\n"))
                     
                     dm_msg = (
-                        f"**{interaction.user.name}** has **{status}** an answer in **#{interaction.channel.name}**.\\n\\n"
-                        f"**Question:**\\n> {quote_text}\\n\\n"
-                        f"**Answer:**\\n{new_answer}"
+                        f"**{interaction.user.name}** has **{status}** an answer in **#{interaction.channel.name}**.\n\n"
+                        f"**Question:**\n> {quote_text}\n\n"
+                        f"**Answer:**\n{new_answer}"
                     )
                     await owner.send(dm_msg)
                 except discord.DiscordException:
