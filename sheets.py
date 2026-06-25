@@ -4,7 +4,51 @@ import gspread
 from oauth2client.service_account import ServiceAccountCredentials
 from typing import List, Tuple
 
+def is_valid_text(val: any) -> bool:
+    """Validates that the content is a non-empty string and not a Google Sheets error value."""
+    if val is None:
+        return False
+    if not isinstance(val, str):
+        return False
+        
+    val_stripped = val.strip()
+    if not val_stripped:
+        return False
+        
+    val_upper = val_stripped.upper()
+    
+    # Direct check for known error strings
+    errors = {
+        "#NULL!",
+        "#DIV/0!",
+        "#VALUE!",
+        "#REF!",
+        "#NAME?",
+        "#NUM!",
+        "#N/A",
+        "#ERROR!",
+        "#SPILL!",
+        "#CALC!",
+        "!REF",
+        "!REF!",
+        "REF!",
+        "#REF",
+    }
+    
+    if val_upper in errors:
+        return False
+        
+    # Check for any variation of formula errors starting with '#' or '!'
+    if val_upper.startswith("#") or val_upper.startswith("!"):
+        # Remove typical error characters to check core error code
+        core = val_upper.replace("#", "").replace("!", "").replace("?", "").strip()
+        if core in {"NULL", "DIV/0", "VALUE", "REF", "NAME", "NUM", "N/A", "NA", "ERROR", "SPILL", "CALC"}:
+            return False
+            
+    return True
+
 # Setup Google Sheets API credentials
+
 SCOPE = [
     "https://spreadsheets.google.com/feeds",
     "https://www.googleapis.com/auth/spreadsheets",
@@ -54,11 +98,12 @@ def get_unanswered_questions(sheet_id: str) -> List[Tuple[int, str]]:
         results = []
         for index, row in enumerate(values):
             row_num = index + 1
-            if len(row) >= 1 and row[0].strip() != "":
-                question = row[0].strip()
-                # Check if answer column is empty
-                if len(row) < 2 or row[1].strip() == "":
-                    results.append((row_num, question))
+            if len(row) >= 1:
+                question = row[0]
+                if is_valid_text(question):
+                    # Check if answer column is empty
+                    if len(row) < 2 or row[1].strip() == "":
+                        results.append((row_num, question.strip()))
         return results
     except Exception as e:
         print(f"Error reading questions from sheet {sheet_id}: {e}")
@@ -70,7 +115,7 @@ def get_answer(sheet_id: str, row_number: int) -> str:
     try:
         sheet = get_client().open_by_key(sheet_id).sheet1
         val = sheet.cell(row_number, 2).value
-        return val if val else ""
+        return val if is_valid_text(val) else ""
     except Exception as e:
         print(f"Error reading answer from sheet {sheet_id}: {e}")
         return ""
