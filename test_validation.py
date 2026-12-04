@@ -18,6 +18,7 @@ def run_tests():
         ("This is #1 answer!", True),
         ("Not a formula error: REF is a word.", True),
         ("VALUE is also a word.", True),
+        ("What happened while loading the wagon?", True),
         
         # Null, empty, non-string cases
         (None, False),
@@ -37,6 +38,15 @@ def run_tests():
         ("#ERROR!", False),
         ("#SPILL!", False),
         ("#CALC!", False),
+        
+        # Google Sheets loading placeholder cases
+        ("Loading...", False),
+        ("loading...", False),
+        ("  Loading...  ", False),
+        ("LOADING...", False),
+        ("Loading…", False),
+        ("#LOADING!", False),
+        ("!LOADING", False),
         
         # User/Alternate error cases
         ("!REF", False),

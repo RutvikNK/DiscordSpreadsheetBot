@@ -5,7 +5,7 @@ from oauth2client.service_account import ServiceAccountCredentials
 from typing import List, Tuple
 
 def is_valid_text(val: any) -> bool:
-    """Validates that the content is a non-empty string and not a Google Sheets error value."""
+    """Validates that the content is a non-empty string and not a Google Sheets error or loading value."""
     if val is None:
         return False
     if not isinstance(val, str):
@@ -17,7 +17,7 @@ def is_valid_text(val: any) -> bool:
         
     val_upper = val_stripped.upper()
     
-    # Direct check for known error strings
+    # Direct check for known error strings and transient loading placeholders
     errors = {
         "#NULL!",
         "#DIV/0!",
@@ -33,6 +33,9 @@ def is_valid_text(val: any) -> bool:
         "!REF!",
         "REF!",
         "#REF",
+        "LOADING...",
+        "LOADING…",
+        "#LOADING!",
     }
     
     if val_upper in errors:
@@ -42,7 +45,7 @@ def is_valid_text(val: any) -> bool:
     if val_upper.startswith("#") or val_upper.startswith("!"):
         # Remove typical error characters to check core error code
         core = val_upper.replace("#", "").replace("!", "").replace("?", "").strip()
-        if core in {"NULL", "DIV/0", "VALUE", "REF", "NAME", "NUM", "N/A", "NA", "ERROR", "SPILL", "CALC"}:
+        if core in {"NULL", "DIV/0", "VALUE", "REF", "NAME", "NUM", "N/A", "NA", "ERROR", "SPILL", "CALC", "LOADING"}:
             return False
             
     return True
